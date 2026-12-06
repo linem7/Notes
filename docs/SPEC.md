@@ -1,4 +1,4 @@
-# Notes v1 功能规格
+# Notes 功能规格
 
 > 本文是 2026-10-12 grilling 的结论，是 v1 实现的依据。术语以 [`CONTEXT.md`](../CONTEXT.md) 为准，实现方案见 [`ARCHITECTURE.md`](ARCHITECTURE.md)，关键取舍见 [`docs/adr/`](adr/)。
 >
@@ -17,7 +17,7 @@
   - 图标旁显示**今天到期 + 已逾期**的未完成 Note 数量，为 0 时不显示数字；
   - 菜单：New Note（打开 Quick Add）、Show Board、Board Mode（On Desktop / On Top 二选一）、Settings…、Quit Notes。
 - **开机启动**，首次启动默认开启（同 Chatbot）。
-- **不发系统通知**，不接日历，不做提醒。
+- 已保存且未完成的 Note 若有具体时分，Notes 会按 Due Date 安排一次 macOS 本地通知（§2.4）。
 - 最低 macOS 26，Apple Silicon。
 
 ## 2. Board
@@ -57,6 +57,15 @@
 - **完成**：点勾选框立即进入 Done 区；在 Done 区取消勾选回到原组。
 - **删除**：右键菜单 Delete，或点击选中这一行后按 ⌫（正在编辑文字时 ⌫ 只删字；只是展开不算选中）；不弹确认（同 Chatbot 的删除习惯）。连同 Material 一起删除。
 - **自动清理**：完成超过 **30 天**的 Note 连同 Material 静默删除。app 启动时检查一次，之后每天一次。
+
+### 2.4 到期通知
+
+- Due Date 包含具体时分且该时刻仍在未来时，已保存的未完成 Note 会在到期时收到一条本地通知。只设日期的 Note 继续在 Board 上按日期分组。
+- 通知只显示 Title。系统负责投递，Board 隐藏或 Notes 退出后仍可收到已登记的通知。横幅、预览和专注模式遵从 macOS 设置。
+- 保存新的时刻或 Title 后更新待发请求。清除日期或时分、勾选 Done 或删除 Note 会撤销待发请求。取消 Done 后，Due Date 仍在未来的 Note 恢复通知。
+- 首次有合格的 Note 时请求系统授权。拒绝授权期间仍可保存 Note。在系统设置中允许通知并回到 Notes 后会补排仍在未来的 Note。启动时也会核对已有 Note，跳过已经过去的时刻。
+
+行为示例与验收见 [到期通知增量规格](DUE_NOTIFICATIONS.md)。
 
 ## 3. Quick Add
 
@@ -167,9 +176,9 @@
 - 同 Chatbot：本机用固定自签名证书「Notes Self-Signed」构建 Apple Silicon Release，不公证，手动上传 ZIP 和 SHA-256 到 GitHub Release；不做自动更新。
 - CI：push 到 main 和 PR 时在 macos-26 runner 上生成工程、构建（不签名）、跑 NotesCore 测试。
 
-## 10. v1 明确不做
+## 10. 范围外
 
-- 系统通知、提醒、日历集成、重复任务
+- 提前通知、重复通知、日历集成、重复任务
 - 模型思考、模型侧联网搜索
 - 读取 Word、Excel、PPT 的内容（只存不读；以后按需加）
 - 多个 Board、标签/分类、搜索、拖动排序

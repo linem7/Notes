@@ -31,7 +31,7 @@
 
 Notes 平时在菜单栏里，不出现在 Dock 和 ⌘Tab；只有打开 Settings 时才临时出现。菜单栏图标旁的数字是今天到期和已逾期的未完成 Note 数量。首次启动默认开启 **Launch at Login**，可在 **Settings › General** 关闭；开启时系统可能显示 **Background Items Added** 通知，这是 macOS 对登录项的处理（TODO：真机核实文案）。
 
-Notes 不发系统通知、不接日历、不做提醒。
+到期通知从 v0.1.0 之后的源码版本开始支持。首次保存带未来时分的 Note 时，可允许 Notes 发送通知。之后可在 **System Settings › Notifications › Notes** 更改权限。
 
 ## 快捷键和权限
 
