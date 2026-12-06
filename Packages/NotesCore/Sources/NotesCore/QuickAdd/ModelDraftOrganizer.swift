@@ -5,11 +5,9 @@ public struct OrganizeConfiguration: Sendable {
     public var connection: Connection
     public var modelID: String
     public var apiKey: String
-    public var timeZone: TimeZone
     public var userPrompt: String
 
-    public init(connection: Connection, modelID: String, apiKey: String, userPrompt: String = OrganizePrompt.default, timeZone: TimeZone = .current) {
-        self.timeZone = timeZone
+    public init(connection: Connection, modelID: String, apiKey: String, userPrompt: String = OrganizePrompt.default) {
         self.connection = connection
         self.modelID = modelID
         self.apiKey = apiKey
@@ -34,6 +32,7 @@ public struct ModelDraftOrganizer: DraftOrganizing {
     public func organize(
         input: String,
         materials: [OrganizeMaterial],
+        reference: OrganizeReferenceTime,
         onProgress: (@Sendable (Int) -> Void)?
     ) async throws -> [Draft] {
         guard let configuration = configuration() else { throw OrganizeSetupError.noConnection }
@@ -44,7 +43,8 @@ public struct ModelDraftOrganizer: DraftOrganizing {
             modelID: configuration.modelID,
             apiKey: configuration.apiKey,
             userPrompt: configuration.userPrompt,
-            timeZone: configuration.timeZone,
+            now: reference.instant,
+            timeZone: reference.timeZone,
             onProgress: onProgress
         )
     }

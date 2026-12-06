@@ -140,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static func mapOrganizeSettings(from services: AppServices) -> OrganizeConfiguration? {
         services.resolvedOrganizeSettings(defaultPrompt: OrganizePrompt.default).map {
             OrganizeConfiguration(connection: $0.connection, modelID: $0.modelID, apiKey: $0.apiKey,
-                                  userPrompt: $0.prompt, timeZone: services.timeZone)
+                                  userPrompt: $0.prompt)
         }
     }
 

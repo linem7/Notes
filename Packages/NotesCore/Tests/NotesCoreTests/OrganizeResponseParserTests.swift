@@ -16,6 +16,14 @@ struct OrganizeResponseParserTests {
     "detail": "- Sign page 3\\n- Email to alex@example.com", "materials": [1, 2]}]}
     """
 
+    @Test(arguments: ["true", "-1", "0", "1.5", "1e30", #""1""#])
+    func invalidRelativeMinutesPreserveTheExplicitDueDate(_ value: String) {
+        let reference = OrganizeReferenceTime(instant: Date(timeIntervalSince1970: 0), timeZone: .gmt)
+        let raw = #"{"title":"Call","due":"2026-12-10","time":"08:00","relativeMinutes":\#(value)}"#
+        let drafts = OrganizeResponseParser.parse(raw, input: "Call", reference: reference)
+        #expect(drafts.first?.due == DueDate(day: "2026-12-10", time: "08:00"))
+    }
+
     @Test func parsesANormalResponse() {
         let drafts = parse(normal, materialCount: 3)
         #expect(drafts.count == 1)

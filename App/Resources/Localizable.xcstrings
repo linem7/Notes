@@ -1214,12 +1214,12 @@
         }
       }
     },
-    "Today's date and time zone are added at the start automatically." : {
+    "The current date, time, and time zone are added automatically." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当前日期和时区会自动加在最前面。"
+            "value" : "当前日期、时间和时区会自动加在最前面。"
           }
         }
       }

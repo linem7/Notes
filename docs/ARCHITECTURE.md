@@ -134,7 +134,9 @@ Readable Text……
 ```
 
 - 上限（字符数，L2，可以以后调）：单个 Material 20,000；所有 Material 合计 60,000；原文 20,000。超出的截断，并在末尾写 `（后文已截断 / truncated）`。
-- system prompt = 第一行「Today is 2026-10-12 (Monday), time zone Asia/Shanghai.」+ 用户可编辑的 Organize prompt（默认内容见 `OrganizePrompt.default`，要求见 SPEC §4）。
+- system prompt = 第一行「Today is 2026-10-12 (Monday) 14:26, time zone Asia/Shanghai.」+ 用户可编辑的 Organize prompt（默认内容见 `OrganizePrompt.default`，要求见 SPEC §4）。
+
+Quick Add 在等待 Material 前保存本轮的时刻和所选时区。对“几分钟后”“几小时后”，模型每条可返回正整数 `relativeMinutes`；应用从该时刻加上时长，再按所选时区取日历日和时分。绝对日期和指定钟点继续走原有的 `due`、`time`。
 
 ### 4.2 模型调用
 

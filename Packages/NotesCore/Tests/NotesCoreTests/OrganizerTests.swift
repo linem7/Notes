@@ -4,7 +4,7 @@ import Testing
 @testable import NotesCore
 
 /// 假的模型：记下收到的参数，按剧本吐出片段或错误。
-private final class StubModel: OrganizeModelClient {
+final class StubModel: OrganizeModelClient {
     struct Call: Sendable {
         var system: String
         var user: String
@@ -85,6 +85,24 @@ struct OrganizerTests {
         #expect(call.jsonMode)
     }
 
+    @Test func relativeRemindersUseTheStartMinuteAndRollIntoTheNextDay() async throws {
+        let model = StubModel(.fragments([#"""
+        {"notes":[{"title":"First","relativeMinutes":1},{"title":"Second","relativeMinutes":120},
+                  {"title":"Tomorrow morning","due":"2027-01-01","time":"08:00"},{"title":"No date"}]}
+        """#]))
+        let started = try Date("2026-12-31T15:59:45Z", strategy: .iso8601)
+        let drafts = try await Organizer(client: model).organize(
+            input: "1 分钟后、2 小时后、明早 8 点分别提醒我，另记一件无日期的事", promptMaterials: [],
+            connection: .deepSeek(), modelID: "test", apiKey: "test", userPrompt: "CUSTOM",
+            now: started, timeZone: NotesTimeZone.beijing
+        )
+        #expect(model.calls.first?.system.contains("23:59") == true)
+        #expect(model.calls.first?.system.hasSuffix("CUSTOM") == true)
+        #expect(drafts.map(\.due) == [DueDate(day: "2027-01-01", time: "00:00"),
+                                    DueDate(day: "2027-01-01", time: "01:59"),
+                                    DueDate(day: "2027-01-01", time: "08:00"), nil])
+    }
+
     @Test func tomorrowInBeijingAcrossPacificDateBoundary() async throws {
         let instant = try Date("2026-12-09T16:05:00Z", strategy: .iso8601)
         let model = StubModel(.fragments([#"{"notes":[{"title":"Call","due":"2026-12-11","time":"15:00"}]}"#]))
@@ -92,7 +110,7 @@ struct OrganizerTests {
             input: "明天下午三点打电话", promptMaterials: [], connection: .deepSeek(),
             modelID: "test", apiKey: "test", now: instant, timeZone: NotesTimeZone.beijing
         )
-        #expect(model.calls.first?.system.hasPrefix("Today is 2026-12-10 (Thursday), time zone Asia/Shanghai.") == true)
+        #expect(model.calls.first?.system.hasPrefix("Today is 2026-12-10 (Thursday) 00:05, time zone Asia/Shanghai.") == true)
         #expect(drafts.first?.due == DueDate(day: "2026-12-11", time: "15:00"))
     }
 

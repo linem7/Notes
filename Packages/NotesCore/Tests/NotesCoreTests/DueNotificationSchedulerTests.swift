@@ -12,6 +12,36 @@ struct DueNotificationSchedulerTests {
         return calendar
     }()
 
+    @Test func quickAddSavesTheDisplayedBeijingMinuteAndSchedulesThatInstant() async throws {
+        let start = try Date("2040-12-10T06:26:23Z", strategy: .iso8601)
+        let fixture = try StoreFixture(.inMemory)
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let center = NotificationCenterStub()
+        let scheduler = DueNotificationScheduler(
+            center: center, calendar: NotesTimeZone.calendar(in: NotesTimeZone.beijing), now: { start }
+        )
+        scheduler.start(store: fixture.store)
+        let model = StubModel(.fragments([#"{"notes":[{"title":"Call","relativeMinutes":1}]}"#]))
+        let quickAdd = QuickAddStore(
+            organizer: ModelDraftOrganizer(organizer: Organizer(client: model)) {
+                OrganizeConfiguration(connection: .deepSeek(), modelID: "test", apiKey: "test")
+            },
+            saver: ResolvingQuickAddSaver(files: fixture.files) { fixture.store },
+            makeIntake: { FakeIntake() }, timeZone: { NotesTimeZone.beijing }, now: { start }
+        )
+        quickAdd.inputText = "1 分钟后提醒我打电话"
+        quickAdd.organize()
+        try await waitUntil { quickAdd.phase == .drafts }
+        #expect(model.calls.first?.system.contains("14:26, time zone Asia/Shanghai") == true)
+        let due = DueDate(day: "2040-12-10", time: "14:27")
+        #expect(quickAdd.drafts.first?.due == due)
+        await quickAdd.save()
+        #expect(try await fixture.store.allNotes().first?.note.due == due)
+        try await waitUntil { center.pending.count == 1 }
+        let expected = try Date("2040-12-10T06:27:00Z", strategy: .iso8601)
+        #expect(fireDate(center.pending.values.first) == expected)
+    }
+
     @Test func switchingRegionReplacesFutureRequestsAndRemovesPastOnes() async throws {
         let fixture = try StoreFixture(.inMemory)
         defer { try? FileManager.default.removeItem(at: fixture.root) }

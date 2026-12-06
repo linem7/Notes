@@ -5,6 +5,17 @@ public enum OrganizeSetupError: Error, Equatable, Sendable {
     case noConnection
 }
 
+/// 用户发起本轮 Organize 时的时刻和 Notes 时区。
+public struct OrganizeReferenceTime: Sendable {
+    public let instant: Date
+    public let timeZone: TimeZone
+
+    public init(instant: Date, timeZone: TimeZone) {
+        self.instant = instant
+        self.timeZone = timeZone
+    }
+}
+
 /// QuickAddStore 需要的 Organize。真实实现包着 `Organizer`（#6 合并后加），测试里换成假的。
 /// 出错抛 `ChatError` 或 `OrganizeSetupError`；任务被取消时抛 `CancellationError`。
 /// 返回的 Draft 的 `materialIndices` 是 `materials` 数组的 0 基下标。
@@ -12,6 +23,7 @@ public protocol DraftOrganizing: Sendable {
     func organize(
         input: String,
         materials: [OrganizeMaterial],
+        reference: OrganizeReferenceTime,
         onProgress: (@Sendable (Int) -> Void)?
     ) async throws -> [Draft]
 }
