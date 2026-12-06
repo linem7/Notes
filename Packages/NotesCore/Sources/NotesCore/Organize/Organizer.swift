@@ -138,6 +138,9 @@ public struct Organizer: Sendable {
         }
         try Task.checkCancellation()
         // fallback 的 Title 用用户原文的第一行，不用被截断的
-        return OrganizeResponseParser.parse(text, input: fallbackInput, materialNames: materials.map(\.name))
+        return OrganizeResponseParser.parse(
+            text, input: fallbackInput, materialNames: materials.map(\.name),
+            reference: OrganizeReferenceTime(instant: now, timeZone: timeZone)
+        )
     }
 }

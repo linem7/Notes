@@ -96,6 +96,7 @@ public final class QuickAddStore {
     private let pendingTimeout: Duration
     private let saveTimeout: Duration
     private let linkDetectionDelay: Duration
+    private let timeZone: @Sendable () -> TimeZone
     private let now: @Sendable () -> Date
 
     private var intake: (any QuickAddIntaking)?
@@ -119,6 +120,7 @@ public final class QuickAddStore {
         pendingTimeout: Duration = .seconds(30),
         saveTimeout: Duration = .seconds(60),
         linkDetectionDelay: Duration = .milliseconds(800),
+        timeZone: @escaping @Sendable () -> TimeZone = { NotesTimeZone.stored() },
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.organizer = organizer
@@ -128,6 +130,7 @@ public final class QuickAddStore {
         self.pendingTimeout = pendingTimeout
         self.saveTimeout = saveTimeout
         self.linkDetectionDelay = linkDetectionDelay
+        self.timeZone = timeZone
         self.now = now
     }
 
@@ -257,13 +260,14 @@ public final class QuickAddStore {
     /// ⏎。已有 Draft 时，旧 Draft（包括用户的修改）保留到新结果到达时再替换；失败或取消都保留旧的。
     public func organize() {
         guard canOrganize else { return }
+        let reference = OrganizeReferenceTime(instant: now(), timeZone: timeZone())
         detectLinks()
         organizeTask?.cancel()
         organizeGeneration += 1
         let generation = organizeGeneration
         phase = .organizing(received: 0)
         organizeTask = Task { [weak self] in
-            await self?.runOrganize(generation: generation)
+            await self?.runOrganize(generation: generation, reference: reference)
         }
     }
 
@@ -277,12 +281,12 @@ public final class QuickAddStore {
         phase = drafts.isEmpty ? .idle : .drafts
     }
 
-    private func runOrganize(generation: Int) async {
+    private func runOrganize(generation: Int, reference: OrganizeReferenceTime) async {
         guard await waitForPending(), generation == organizeGeneration, !Task.isCancelled else { return }
         let materials = items.map { OrganizeMaterial(staged: $0.staged, prepared: $0.prepared) }
         let input = inputText
         do {
-            let result = try await organizer.organize(input: input, materials: materials) { [weak self] count in
+            let result = try await organizer.organize(input: input, materials: materials, reference: reference) { [weak self] count in
                 Task { @MainActor in self?.updateProgress(count, generation: generation) }
             }
             guard generation == organizeGeneration, !Task.isCancelled else { return }

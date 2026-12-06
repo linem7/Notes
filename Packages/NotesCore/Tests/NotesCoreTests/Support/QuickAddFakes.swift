@@ -54,7 +54,11 @@ final class FakeIntake: QuickAddIntaking, @unchecked Sendable {
 }
 
 final class FakeOrganizer: DraftOrganizing, @unchecked Sendable {
-    struct Call: Sendable { var input: String; var materials: [OrganizeMaterial] }
+    struct Call: Sendable {
+        var input: String
+        var materials: [OrganizeMaterial]
+        var reference: OrganizeReferenceTime
+    }
     private let lock = NSLock()
     private var _calls: [Call] = []
     var calls: [Call] { lock.withLock { _calls } }
@@ -63,8 +67,8 @@ final class FakeOrganizer: DraftOrganizing, @unchecked Sendable {
         [Draft(title: "Draft", materialIndices: Array(call.materials.indices))]
     }
 
-    func organize(input: String, materials: [OrganizeMaterial], onProgress: (@Sendable (Int) -> Void)?) async throws -> [Draft] {
-        let call = Call(input: input, materials: materials)
+    func organize(input: String, materials: [OrganizeMaterial], reference: OrganizeReferenceTime, onProgress: (@Sendable (Int) -> Void)?) async throws -> [Draft] {
+        let call = Call(input: input, materials: materials, reference: reference)
         lock.withLock { _calls.append(call) }
         onProgress?(12)
         return try await behavior(call)

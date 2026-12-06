@@ -28,7 +28,7 @@ public struct PromptMaterial: Hashable, Sendable {
 
 /// Organize 的 prompt（ARCHITECTURE §4.1，SPEC §4）。
 public enum OrganizePrompt {
-    /// 内置的 Organize prompt，用户可以在设置里改、恢复默认就是回到这个。当前日期、星期和时区不在这里，
+    /// 内置的 Organize prompt，用户可以在设置里改、恢复默认就是回到这个。当前日期、星期、钟点和时区不在这里，
     /// 由 `system(now:timeZone:prompt:)` 加在最前面。
     public static let `default` = """
     You turn what the user gives you into simple, clear notes.
@@ -44,12 +44,15 @@ public enum OrganizePrompt {
     Do not retell unrelated chat.
     - due: the deadline as a date in yyyy-MM-dd, or null. Work out phrases like "next Wednesday" or "tomorrow afternoon" \
     from today's date given at the top. If the deadline cannot be read from the content, use null. Never make one up.
+    - relativeMinutes: for an explicit duration from now, give its length in whole minutes (1 minute = 1, 2 hours = 120) \
+    and leave due and time null. The app adds it to the current local time above. For a named day or clock time such as \
+    "tomorrow at 8 am", use due and time and leave relativeMinutes null.
     - time: the time of the deadline as HH:mm (24-hour), or null. Only when due is not null.
     - If the input holds several independent things to do, make one note for each. Sub-steps of one thing belong in its detail.
     - materials: the numbers of the <material> blocks this note needs. Leave it out or use [] when the note uses all of them.
 
     Reply with a single JSON object and nothing else, in exactly this shape:
-    {"notes": [{"title": "...", "due": "yyyy-MM-dd" or null, "time": "HH:mm" or null, "detail": "...", "materials": [1, 2]}]}
+    {"notes": [{"title": "...", "due": "yyyy-MM-dd" or null, "time": "HH:mm" or null, "relativeMinutes": integer or null, "detail": "...", "materials": [1, 2]}]}
 
     Example (assume today is 2026-10-12, a Monday; the real date is given at the top). Input: "Alex needs the signed contract by Thursday 3pm, email it to alex@example.com"
     {"notes": [{"title": "Send the signed contract to Alex", "due": "2026-10-15", "time": "15:00", \
@@ -59,7 +62,7 @@ public enum OrganizePrompt {
     {"notes": [{"title": "Buy milk", "due": null, "time": null, "detail": "", "materials": []}]}
     """
 
-    /// system prompt = 第一行日期、星期、时区 + 用户可编辑的 prompt。
+    /// system prompt = 第一行日期、星期、钟点、时区 + 用户可编辑的 prompt。
     public static func system(
         now: Date,
         timeZone: TimeZone = .current,
@@ -68,7 +71,7 @@ public enum OrganizePrompt {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = timeZone
-        formatter.dateFormat = "yyyy-MM-dd (EEEE)"
+        formatter.dateFormat = "yyyy-MM-dd (EEEE) HH:mm"
         return "Today is \(formatter.string(from: now)), time zone \(timeZone.identifier).\n\n\(prompt)"
     }
 

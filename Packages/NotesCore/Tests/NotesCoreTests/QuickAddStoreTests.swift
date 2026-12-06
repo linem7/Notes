@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import NotesCore
 
@@ -46,6 +47,28 @@ struct QuickAddStoreTests {
         #expect(env.store.phase == .drafts)
         #expect(env.store.drafts.count == 1)
         #expect(env.organizer.calls.first?.input == "call Alex tomorrow")
+    }
+
+    @Test func organizeCapturesTimeAndRegionBeforeWaitingForMaterial() async throws {
+        let start = try Date("2040-12-10T06:26:37Z", strategy: .iso8601)
+        let clock = Mutex(start)
+        let zone = Mutex(NotesTimeZone.beijing)
+        let intake = FakeIntake()
+        let organizer = FakeOrganizer()
+        let store = QuickAddStore(organizer: organizer, saver: FakeSaver(), makeIntake: { intake },
+                                  timeZone: { zone.withLock { $0 } }, now: { clock.withLock { $0 } })
+        store.addFiles([url("agenda.txt")])
+        store.organize()
+        clock.withLock { $0 = start.addingTimeInterval(80) }
+        zone.withLock { $0 = .gmt }
+        await waitUntil { store.phase == .drafts }
+        let call = try #require(organizer.calls.first)
+        #expect(call.reference.instant == start)
+        #expect(call.reference.timeZone == NotesTimeZone.beijing)
+        store.organize()
+        await waitUntil { store.phase == .drafts }
+        #expect(organizer.calls.last?.reference.timeZone == .gmt)
+        #expect(organizer.calls.last?.reference.instant == start.addingTimeInterval(80))
     }
 
     @Test func organizeNeedsInput() {

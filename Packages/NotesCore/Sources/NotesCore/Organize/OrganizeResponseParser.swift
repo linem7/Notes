@@ -12,12 +12,12 @@ public enum OrganizeResponseParser {
     ///     输入没有文字时，fallback 的 Title 取第一个 Material 的名字。
     /// - Returns: 解析出的 Draft；`materialIndices` 已经是从 0 开始、不越界，并且「没写 / 空」已展开成全部。
     ///   JSON 解析失败（含被截断的 JSON）或没有可用的条目时，返回一条 fallback Draft。
-    public static func parse(_ raw: String, input: String, materialNames: [String] = []) -> [Draft] {
+    public static func parse(_ raw: String, input: String, materialNames: [String] = [], reference: OrganizeReferenceTime? = nil) -> [Draft] {
         let allMaterials = Array(materialNames.indices)
         guard let notes = notes(in: raw), !notes.isEmpty else {
             return [fallback(raw: raw, input: input, materialNames: materialNames)]
         }
-        let drafts = notes.compactMap { draft(from: $0, allMaterials: allMaterials) }
+        let drafts = notes.compactMap { draft(from: $0, allMaterials: allMaterials, reference: reference) }
         return drafts.isEmpty ? [fallback(raw: raw, input: input, materialNames: materialNames)] : drafts
     }
 
@@ -73,14 +73,23 @@ public enum OrganizeResponseParser {
         return try? JSONSerialization.jsonObject(with: Data(raw[start...end].utf8))
     }
 
-    private static func draft(from note: [String: Any], allMaterials: [Int]) -> Draft? {
+    private static func draft(from note: [String: Any], allMaterials: [Int], reference: OrganizeReferenceTime?) -> Draft? {
         guard let title = singleLine(note["title"] as? String), !title.isEmpty else { return nil }
-        var due: DueDate?
-        if let day = validDay(note["due"]) {
-            due = DueDate(day: day, time: validTime(note["time"]))
-        }
+        let due = relativeDue(minutes: note["relativeMinutes"], reference: reference)
+            ?? validDay(note["due"]).map { DueDate(day: $0, time: validTime(note["time"])) }
         let detail = (note["detail"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return Draft(title: title, due: due, detail: detail, materialIndices: materialIndices(note["materials"], allMaterials: allMaterials))
+    }
+
+    private static func relativeDue(minutes: Any?, reference: OrganizeReferenceTime?) -> DueDate? {
+        guard let reference, let number = minutes as? NSNumber,
+              CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        let minutes = number.doubleValue
+        // 超过一万年的时长无法写成 Due Date 的四位年份。
+        guard minutes > 0, minutes < 10_000 * 366 * 24 * 60, minutes == minutes.rounded() else { return nil }
+        let target = reference.instant.addingTimeInterval(minutes * 60)
+        let due = DueDate(date: target, includesTime: true, calendar: NotesTimeZone.calendar(in: reference.timeZone))
+        return DueDate.isValidDay(due.day) ? due : nil
     }
 
     /// Title 是一句话：换行折成空格，连续空白合并成一个，首尾空白去掉。

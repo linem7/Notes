@@ -148,7 +148,7 @@ private struct AdvancedSettingsView: View {
                     .frame(minHeight: 160)
                     .onChange(of: prompt) { _, newValue in save(newValue) }
                 HStack {
-                    Text("Today's date and time zone are added at the start automatically.")
+                    Text("The current date, time, and time zone are added automatically.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
