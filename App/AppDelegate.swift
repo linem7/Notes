@@ -1,5 +1,6 @@
 import AppKit
 import NotesCore
+import UserNotifications
 import os
 
 /// 组装应用：决定用哪个 `NoteStoring` 实现、数据目录在哪，并持有 Board。
@@ -12,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var quickAddController: QuickAddController?
     private let logger = Logger(subsystem: "com.linem7.Notes", category: "App")
     private var maintenanceTimer: Timer?
+    private lazy var dueNotifications = DueNotificationScheduler(center: UNUserNotificationCenter.current())
     /// 打开的 store 用的 `MaterialFiles`；数据库打不开时为 nil。
     private var storeFiles: MaterialFiles?
 
@@ -28,11 +30,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 启动时接上 `QuickAddStore.currentStagingSessionID`（见 `applicationDidFinishLaunching`）。
     var currentStagingSessionID: () -> UUID? = { nil }
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         startDataLayer()
         installQuickAdd()   // 只装一次
         observeClock()
         if services.firstLaunch.isFirstLaunch { runFirstLaunch() }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        dueNotifications.refresh()
     }
 
     // MARK: 数据层与 Board
@@ -45,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             services.noteStore = store
             storeFiles = store.materialFiles
             services.badge.start(store: store)
+            dueNotifications.start(store: store)
             wireBoard(store: store, openFailure: nil)
             startMaintenance(store: store)
         } catch {
@@ -161,14 +172,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// 跨过午夜、系统唤醒、时区或日期改变时，菜单栏数字要重新判断「今天」。
+    /// 跨过午夜、系统唤醒或时区改变时，刷新菜单栏数字和到期通知安排。
     private func observeClock() {
         let badge = services.badge
-        let refresh: @Sendable (Notification) -> Void = { _ in
-            MainActor.assumeIsolated { badge.refresh() }
+        let refresh: @Sendable (Notification) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated {
+                badge.refresh()
+                self?.dueNotifications.refresh()
+            }
         }
         NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main, using: refresh)
         NotificationCenter.default.addObserver(forName: NSNotification.Name.NSSystemTimeZoneDidChange, object: nil, queue: .main, using: refresh)
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: refresh)
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list]
     }
 }

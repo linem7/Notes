@@ -1,6 +1,6 @@
-# Notes v1 架构
+# Notes 架构
 
-> 本文说明 v1 怎么实现。功能规格见 [`SPEC.md`](SPEC.md)，术语见 [`CONTEXT.md`](../CONTEXT.md)，关键取舍见 [`docs/adr/`](adr/)。
+> 功能规格见 [`SPEC.md`](SPEC.md)，术语见 [`CONTEXT.md`](../CONTEXT.md)，关键取舍见 [`docs/adr/`](adr/)。
 >
 > 很多部分直接移植 [linem7/Chatbot](https://github.com/linem7/Chatbot)（下称 Chatbot）。移植时以 Chatbot `main` 上的代码为准，改名（`Chatbot` → `Notes`）、删掉 Notes 用不到的部分（Anthropic、Gemini、Web Search、Citation、多轮对话），保留它的测试并一起移植。
 
@@ -44,6 +44,7 @@ Packages/NotesCore/           # 本地 SPM 包，不依赖 SwiftUI/AppKit/WebKit
     Intake/                   # MaterialIntake、PDFTextExtractor（移植）、TextDecoder、ImageOCR、LinkDetector
     Storage/                  # NoteStore（GRDB）、MaterialFiles、Cleanup
     Board/                    # BoardSections：分组和排序（纯函数，可测试）
+    Notifications/            # DueNotificationScheduler：核对已保存 Note 与系统待发请求
   Sources/notes-debug/        # 命令行：用真实 key 跑一次 Organize（同 chatbot-debug）
   Tests/NotesCoreTests/       # 含 Fixtures/
 ```
@@ -212,6 +213,8 @@ Readable Text……
 
 - **Hotkey**：KeyboardShortcuts，名字 `.quickAdd`，默认 option+N；冲突检测同 Chatbot。不做「连按两次 ⌘」。
 - **菜单栏**：`MenuBarExtra`，label 是图标加数字（今天到期 + 逾期的未完成数量）。
+- **到期通知**。AppDelegate 在打开数据库后启动 `DueNotificationScheduler`，以 `NoteStoring.observe()` 的已提交快照和通知中心现有请求做核对。每条 Note 在 UserNotifications 中使用带固定前缀的 Note ID。日期和时分先按本地日历解析为一个时刻，再用 UTC 表示为一次性触发器。不存在的本地时刻会跳过。启动、重新激活、时区变化和系统唤醒都会触发核对。
+- **通知权限与失败处理**。仅在有待安排的 Note 且权限尚未决定时请求授权。并发更新串行核对，使用最新快照跳过过时的核对。存储不可用时保留已有安排。通知登记失败记日志，下次核对重试。AppDelegate 为前台通知请求横幅和通知中心列表，实际显示遵从系统设置。
 - **界面语言**（`AppLanguage`）：首次启动时若 `UserDefaults.standard.object(forKey: "AppleLanguages")` 不是 app 自己写过的（用 `didSetInitialLanguage` 标记），写入 `["en"]`；设置里切换时写 `["en"]` 或 `["zh-Hans"]`，然后提示重启，「Relaunch」按钮用 `NSWorkspace.openApplication` 启动新实例后退出自己。
 - **API key**：Keychain service `com.linem7.Notes.apikey`，account 为 Connection ID（移植 `APIKeyStore`）。
 - **开机启动**：`SMAppService.mainApp`（移植）。
@@ -225,6 +228,7 @@ Readable Text……
 3. 微信公众号、WhatsApp 网页链接等的抓取效果（§6）。
 4. Vision OCR 对微信聊天截图的中文识别效果。
 5. option+N 在中文输入法下能否触发。
+6. 签名安装版的到期通知授权及实际投递，覆盖前台、Board 隐藏、退出 Notes 和改期（§9）。
 
 ## 11. 实现顺序（对应 issue）
 
