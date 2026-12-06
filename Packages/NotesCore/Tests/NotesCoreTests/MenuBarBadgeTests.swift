@@ -41,6 +41,22 @@ struct MenuBarBadgeTests {
         #expect(badge.label == "2")
     }
 
+    @Test func boardAndBadgeFollowTheSelectedRegionsDay() async throws {
+        let instant = try Date("2026-12-09T16:05:00Z", strategy: .iso8601)
+        let store = InMemoryNoteStore()
+        try await store.insert(notes: [note("Call", due: "2026-12-10")], materials: [])
+        let items = await store.allNotes()
+        let badge = MenuBarBadge(calendar: calendar, now: { instant })
+        badge.start(store: store)
+        await waitForCount(badge, 1)
+        #expect(badge.count == 1)
+        #expect(BoardSections.sections(for: items, today: instant, calendar: calendar).first?.section == .today)
+        let pacific = NotesTimeZone.calendar(in: try #require(TimeZone(identifier: "America/Los_Angeles")))
+        badge.refresh(calendar: pacific)
+        #expect(badge.count == 0)
+        #expect(BoardSections.sections(for: items, today: instant, calendar: pacific).first?.section == .upcoming)
+    }
+
     @Test func zeroHidesTheNumber() {
         let badge = MenuBarBadge(calendar: calendar)
         #expect(badge.count == 0)

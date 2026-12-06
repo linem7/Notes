@@ -11,7 +11,7 @@ public final class MenuBarBadge {
 
     @ObservationIgnored private var notes: [NoteWithMaterials] = []
     @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private let calendar: Calendar
+    @ObservationIgnored private var calendar: Calendar
     @ObservationIgnored private let now: @Sendable () -> Date
 
     public init(calendar: Calendar = .autoupdatingCurrent, now: @escaping @Sendable () -> Date = { Date() }) {
@@ -33,8 +33,9 @@ public final class MenuBarBadge {
     }
 
     /// 跨过午夜、时区改变或系统唤醒后重新判断「今天」。
-    public func refresh() {
-        count = BoardSections.badgeCount(for: notes, today: now(), calendar: calendar)
+    public func refresh(calendar: Calendar? = nil) {
+        if let calendar { self.calendar = calendar }
+        count = BoardSections.badgeCount(for: notes, today: now(), calendar: self.calendar)
     }
 
     /// 为 0 时不显示数字。

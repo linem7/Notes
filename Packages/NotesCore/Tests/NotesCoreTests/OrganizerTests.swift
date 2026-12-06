@@ -85,6 +85,17 @@ struct OrganizerTests {
         #expect(call.jsonMode)
     }
 
+    @Test func tomorrowInBeijingAcrossPacificDateBoundary() async throws {
+        let instant = try Date("2026-12-09T16:05:00Z", strategy: .iso8601)
+        let model = StubModel(.fragments([#"{"notes":[{"title":"Call","due":"2026-12-11","time":"15:00"}]}"#]))
+        let drafts = try await Organizer(client: model).organize(
+            input: "明天下午三点打电话", promptMaterials: [], connection: .deepSeek(),
+            modelID: "test", apiKey: "test", now: instant, timeZone: NotesTimeZone.beijing
+        )
+        #expect(model.calls.first?.system.hasPrefix("Today is 2026-12-10 (Thursday), time zone Asia/Shanghai.") == true)
+        #expect(drafts.first?.due == DueDate(day: "2026-12-11", time: "15:00"))
+    }
+
     @Test func joinsFragmentsAndParsesTheDrafts() async throws {
         let model = StubModel(.fragments([
             "```json\n{\"notes\": [{\"title\": \"Send the contract to Alex\", ",

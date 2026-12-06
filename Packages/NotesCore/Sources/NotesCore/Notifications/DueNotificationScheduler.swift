@@ -23,7 +23,7 @@ extension UNUserNotificationCenter: DueNotificationCenter {
 public final class DueNotificationScheduler {
     private static let identifierPrefix = "note-due."
     private let center: any DueNotificationCenter
-    private let calendar: Calendar
+    private var calendar: Calendar
     private let now: () -> Date
     private let logger = Logger(subsystem: "com.linem7.Notes", category: "DueNotifications")
 
@@ -51,7 +51,8 @@ public final class DueNotificationScheduler {
     }
 
     /// 回前台、时区改变或唤醒时，重新核对权限和系统请求。
-    public func refresh() {
+    public func refresh(calendar: Calendar? = nil) {
+        if let calendar { self.calendar = calendar }
         if observationTask == nil, let store {
             observe(store)
             return

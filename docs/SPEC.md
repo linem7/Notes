@@ -41,7 +41,7 @@
 - 组内排序：有日期的按 Due Date（再按时间，没有时间的排在同一天有时间的后面）升序；同一时刻按创建时间升序。No Date 按创建时间倒序。Done 按完成时间倒序。
 - 空组不显示。整个 Board 为空时显示空状态：提示按 Hotkey 添加。
 - 启动时数据库打不开（文件损坏等）：不弹窗，Board 上显示「Notes can't open its data」、原因，以及「Show in Finder」「Retry」两个按钮；此时 Quick Add 不能保存。
-- 跨过午夜时自动重新分组（今天变成昨天的要进 Overdue）。
+- 跨过 Notes 所选时区的午夜时自动重新分组（今天变成昨天的要进 Overdue）。
 
 ### 2.3 一条 Note
 - **收起时**：完成勾选框、Title（一行，超出省略）、Due Date（相对写法：Today、Tomorrow、周几、具体日期；有时间时带时间）、Material 数量小图标。
@@ -95,6 +95,7 @@
 
 ### 3.3 Organize 和 Draft
 - **⏎**：Organize。把原文和所有 Material 的 Readable Text 交给 Default Model（§4），等待期间显示进度，可以按 ⌘. 或 Esc（面板保持）取消。
+- Quick Add 的日期和时分选择器使用 General 中选择的时区。切换时区后，打开的 Draft 保留已填写的日期和时分。
 - 结果是 **1–N 条 Draft**，每条一张可编辑的卡片：勾选框（默认勾选）、Title、Due Date、Detail、它挂了哪些 Material（可以 × 去掉）。
 - **⌘⏎**：
   - 已有 Draft 时，保存所有勾选的 Draft 为 Note，清空面板并隐藏；
@@ -128,7 +129,7 @@
   - Due Date：从内容里读出截止时间，「下周三」「明天下午三点」这类说法按当前日期换算成具体日期；读不出就留空，**不要编**；
   - 一段输入里有几件独立的事就拆成几条，同一件事的子步骤写进 Detail；
   - 输出 JSON（格式见 ARCHITECTURE §4）。
-- 当前日期、星期和时区不放在可编辑文本里，发送时由 app 加在 system prompt 最前面（同 Chatbot）。
+- 当前日期、星期取自 Notes 所选时区。日期、星期和时区不放在可编辑文本里，发送时由 app 加在 system prompt 最前面（同 Chatbot）。
 - **Readable Text 超长时截断**：每个 Material 和总量都有上限（ARCHITECTURE §4），截掉的部分在发给模型的文字里标明「（后文已截断）」。存储里的原文不截断。
 - 错误：同 Chatbot 的错误类别（key 无效、限流、过载、网络、上下文太长、接口原始错误），在 Draft 区显示，给出「重试」或「打开设置」。模型返回的 JSON 解析失败时，把模型原文作为一条 Draft 的 Detail，Title 用输入第一行，让用户手改，不报错。
 
@@ -150,6 +151,8 @@
 三个标签页：
 
 **General**
+
+- Time Zone：按城市或地区搜索，默认北京（Asia/Shanghai），独立于 Mac 的时区。切换后立即生效并记住选择。Board 和 Quick Add 均按所选时区选时；已有 Due Date 保留原日期和时分，未来的到期通知按新地区的同一钟点重排。
 - Hotkey（附冲突检测和 option+N 的静态提示）
 - Language：English / 简体中文
 - Board Mode：On Desktop / On Top（菜单栏或这里切换时，Board 若是隐藏的，会按新模式显示出来）

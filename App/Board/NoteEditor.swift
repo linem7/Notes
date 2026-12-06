@@ -22,7 +22,7 @@ struct NoteEditor: View {
     @State private var detail: String
     @State private var hasDue: Bool
     @State private var includesTime: Bool
-    @State private var dueDate: Date
+    @State private var dueComponents: DueDate
     @State private var isDropTargeted = false
 
     init(
@@ -47,7 +47,7 @@ struct NoteEditor: View {
         _detail = State(initialValue: item.note.detail)
         _hasDue = State(initialValue: due != nil)
         _includesTime = State(initialValue: due?.time != nil)
-        _dueDate = State(initialValue: due?.date(calendar: calendar) ?? calendar.startOfDay(for: Date()))
+        _dueComponents = State(initialValue: due ?? DueDate(date: Date(), includesTime: false, calendar: calendar))
     }
 
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -60,18 +60,18 @@ struct NoteEditor: View {
             HStack(spacing: 8) {
                 Toggle("Due", isOn: $hasDue).toggleStyle(.checkbox)
                 if hasDue {
-                    DatePicker("", selection: $dueDate, displayedComponents: .date)
+                    DatePicker("", selection: pickerDate, displayedComponents: .date)
                         .labelsHidden()
-                        .environment(\.calendar, calendar)
                     Toggle("Time", isOn: $includesTime).toggleStyle(.checkbox)
                     if includesTime {
-                        DatePicker("", selection: $dueDate, displayedComponents: .hourAndMinute)
+                        DatePicker("", selection: pickerDate, displayedComponents: .hourAndMinute)
                             .labelsHidden()
-                            .environment(\.calendar, calendar)
                     }
                 }
             }
             .font(.system(size: 12))
+            .environment(\.calendar, pickerCalendar)
+            .environment(\.timeZone, pickerCalendar.timeZone)
 
             TextEditor(text: $detail)
                 .font(.system(size: 12, design: .monospaced))
@@ -120,8 +120,18 @@ struct NoteEditor: View {
         }
     }
 
+    private var pickerCalendar: Calendar { dueComponents.pickerCalendar(in: calendar) }
+
+    private var pickerDate: Binding<Date> {
+        Binding(
+            get: { dueComponents.date(calendar: pickerCalendar) ?? Date() },
+            set: { dueComponents = DueDate(date: $0, includesTime: true, calendar: pickerCalendar) }
+        )
+    }
+
     private var currentDue: DueDate? {
-        hasDue ? DueDate(date: dueDate, includesTime: includesTime, calendar: calendar) : nil
+        guard hasDue else { return nil }
+        return DueDate(day: dueComponents.day, time: includesTime ? dueComponents.time ?? "00:00" : nil)
     }
 
     /// 失焦：有改动且 Title 不为空就保存，否则直接结束编辑。Esc 才是放弃。

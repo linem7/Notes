@@ -14,7 +14,7 @@ _Avoid_: 任务卡、便签条、Todo、Card
 Note 的一句话标题，说清楚要做什么。
 
 **Due Date**:
-Note 的截止日期。必须是一个日期（本地日历日），时间可选。没有截止日期的 Note 也允许。
+Note 的截止日期。必须是一个日期（Notes 所选时区的日历日），时间可选。没有截止日期的 Note 也允许。
 _Avoid_: 提醒时间、Deadline（界面英文文案可以用 Due）
 
 **Detail**:
