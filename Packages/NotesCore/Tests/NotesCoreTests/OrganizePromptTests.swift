@@ -124,11 +124,11 @@ struct OrganizePromptTests {
         {"notes": [{"title": "...", "due": "yyyy-MM-dd" or null, "time": "HH:mm" or null, "relativeMinutes": integer or null, "detail": "...", "materials": [1, 2]}]}
 
         Example (assume today is 2026-10-12, a Monday; the real date is given at the top). Input: "Alex needs the signed contract by Thursday 3pm, email it to alex@example.com"
-        {"notes": [{"title": "Send the signed contract to Alex", "due": "2026-10-15", "time": "15:00", \
+        {"notes": [{"title": "Send the signed contract to Alex", "due": "2026-10-15", "time": "15:00", "relativeMinutes": null, \
         "detail": "- Sign the contract\\n- Email it to alex@example.com", "materials": []}]}
 
         Example. Input: "buy milk"
-        {"notes": [{"title": "Buy milk", "due": null, "time": null, "detail": "", "materials": []}]}
+        {"notes": [{"title": "Buy milk", "due": null, "time": null, "relativeMinutes": null, "detail": "", "materials": []}]}
         """)
     }
 
