@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var quickAddStore: QuickAddStore?
     private(set) var quickAddController: QuickAddController?
     private let logger = Logger(subsystem: "com.linem7.Notes", category: "App")
+    private var midnightTimer: Timer?
     private var maintenanceTimer: Timer?
     private lazy var dueNotifications = DueNotificationScheduler(center: UNUserNotificationCenter.current())
     /// 打开的 store 用的 `MaterialFiles`；数据库打不开时为 nil。
@@ -35,14 +36,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        services.timeZoneDidChange = { [weak self] in self?.refreshClock() }
         startDataLayer()
         installQuickAdd()   // 只装一次
         observeClock()
+        refreshClock()
         if services.firstLaunch.isFirstLaunch { runFirstLaunch() }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
-        dueNotifications.refresh()
+        refreshClock()
     }
 
     // MARK: 数据层与 Board
@@ -136,7 +139,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     private static func mapOrganizeSettings(from services: AppServices) -> OrganizeConfiguration? {
         services.resolvedOrganizeSettings(defaultPrompt: OrganizePrompt.default).map {
-            OrganizeConfiguration(connection: $0.connection, modelID: $0.modelID, apiKey: $0.apiKey, userPrompt: $0.prompt)
+            OrganizeConfiguration(connection: $0.connection, modelID: $0.modelID, apiKey: $0.apiKey,
+                                  userPrompt: $0.prompt, timeZone: services.timeZone)
         }
     }
 
@@ -174,16 +178,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 跨过午夜、系统唤醒或时区改变时，刷新菜单栏数字和到期通知安排。
     private func observeClock() {
-        let badge = services.badge
         let refresh: @Sendable (Notification) -> Void = { [weak self] _ in
-            MainActor.assumeIsolated {
-                badge.refresh()
-                self?.dueNotifications.refresh()
-            }
+            MainActor.assumeIsolated { self?.refreshClock() }
         }
-        NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main, using: refresh)
+        NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main, using: refresh)
         NotificationCenter.default.addObserver(forName: NSNotification.Name.NSSystemTimeZoneDidChange, object: nil, queue: .main, using: refresh)
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: refresh)
+    }
+
+    private func refreshClock() {
+        let now = Date()
+        let calendar = services.calendar
+        boardController?.model.calendar = calendar
+        boardController?.model.refreshToday(now)
+        quickAddController?.context.calendar = calendar
+        services.badge.refresh(calendar: calendar)
+        dueNotifications.refresh(calendar: calendar)
+
+        midnightTimer?.invalidate()
+        guard let midnight = calendar.dateInterval(of: .day, for: now)?.end else { return }
+        let timer = Timer(fire: midnight, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshClock() }
+        }
+        midnightTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
     }
 }
 

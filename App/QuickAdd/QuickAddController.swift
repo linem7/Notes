@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class QuickAddContext {
+    var calendar = NotesTimeZone.calendar(in: NotesTimeZone.stored())
     /// 「Connection / Model」，没有 Connection 时为 nil。
     var modelLabel: String?
     var openSettings: () -> Void = {}

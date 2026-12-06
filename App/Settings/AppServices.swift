@@ -21,6 +21,17 @@ final class AppServices {
     let navigation = SettingsNavigation()
     let board = BoardProxy()
     let badge = MenuBarBadge()
+    private(set) var timeZone = NotesTimeZone.stored()
+    var calendar: Calendar { NotesTimeZone.calendar(in: timeZone) }
+    @ObservationIgnored var timeZoneDidChange: () -> Void = {}
+
+    func selectTimeZone(_ zone: TimeZone) {
+        guard zone != timeZone else { return }
+        NotesTimeZone.select(zone)
+        timeZone = zone
+        timeZoneDidChange()
+    }
+
     let firstLaunch: FirstLaunch
     /// 本次启动时生效的界面语言；设置里选了别的，就提示重启。
     let launchLanguage: AppLanguage

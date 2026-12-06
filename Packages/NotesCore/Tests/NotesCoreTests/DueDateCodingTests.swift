@@ -4,6 +4,16 @@ import Testing
 @testable import NotesCore
 
 struct DueDateCodingTests {
+    @Test func pickerPreservesWallTimeInsideDaylightSavingGap() throws {
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let calendar = NotesTimeZone.calendar(in: zone)
+        let due = DueDate(day: "2040-03-11", time: "02:30")
+        let display = due.pickerCalendar(in: calendar)
+        let date = try #require(due.date(calendar: display))
+        #expect(DueDate(date: date, includesTime: true, calendar: display) == due)
+        #expect(DueDate(day: "2040-03-12", time: "02:30").pickerCalendar(in: calendar) == calendar)
+    }
+
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!

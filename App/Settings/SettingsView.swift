@@ -80,6 +80,10 @@ private struct GeneralSettingsView: View {
             }
 
             Section {
+                TimeZoneSettingView(services: services)
+            }
+
+            Section {
                 Picker("Board Mode", selection: Bindable(services.board).mode) {
                     Text("On Desktop").tag(BoardMode.onDesktop)
                     Text("On Top").tag(BoardMode.onTop)

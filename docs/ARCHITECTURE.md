@@ -57,7 +57,7 @@ Packages/NotesCore/           # 本地 SPM 包，不依赖 SwiftUI/AppKit/WebKit
 
 ```swift
 struct DueDate: Codable, Hashable, Sendable {
-    var day: String      // 本地日历日 "yyyy-MM-dd"，不随时区漂移
+    var day: String      // Notes 所选时区的公历日 "yyyy-MM-dd"，不随时区漂移
     var time: String?    // "HH:mm"，可选
 }
 
@@ -196,8 +196,8 @@ Readable Text……
   - On Top：`level = .floating`，`collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]`。
 - 位置和大小用 `setFrameAutosaveName("Board")` 持久化；Board Mode 和是否显示存 UserDefaults。
 - 顶栏空当用 `NSWindow.performDrag(with:)` 拖动（同 Chatbot #63）。
-- `BoardSections`（NotesCore，纯函数）：输入 `[Note]` 和「今天」，输出分组和排序（SPEC §2.2）。用 `Calendar.current` 和本地时区判断今天。
-- 午夜重分组：AppDelegate 在下一个本地午夜（`NSCalendarDayChanged` 通知）刷新「今天」。
+- `BoardSections`（NotesCore，纯函数）：输入 `[Note]` 和「今天」，输出分组和排序（SPEC §2.2）。用应用时区的公历判断今天；该偏好持久化 IANA 标识，缺失或无效时使用 Asia/Shanghai。
+- 午夜重分组：AppDelegate 在所选地区的下一个午夜用一次性定时器刷新 Board 和菜单栏；切换时区、系统时钟变化和唤醒均重新计算下次午夜。
 - Markdown：MarkdownUI，主题移植 Chatbot 的 `MarkdownTheme` 并缩小字号；链接通过 `OpenURLAction` 用默认浏览器打开。
 - 打开 Material：`NSWorkspace.shared.open(fileURL)`；Source 和网页正文在行内展开显示。
 
@@ -213,7 +213,7 @@ Readable Text……
 
 - **Hotkey**：KeyboardShortcuts，名字 `.quickAdd`，默认 option+N；冲突检测同 Chatbot。不做「连按两次 ⌘」。
 - **菜单栏**：`MenuBarExtra`，label 是图标加数字（今天到期 + 逾期的未完成数量）。
-- **到期通知**。AppDelegate 在打开数据库后启动 `DueNotificationScheduler`，以 `NoteStoring.observe()` 的已提交快照和通知中心现有请求做核对。每条 Note 在 UserNotifications 中使用带固定前缀的 Note ID。日期和时分先按本地日历解析为一个时刻，再用 UTC 表示为一次性触发器。不存在的本地时刻会跳过。启动、重新激活、时区变化和系统唤醒都会触发核对。
+- **到期通知**。AppDelegate 在打开数据库后启动 `DueNotificationScheduler`，以 `NoteStoring.observe()` 的已提交快照和通知中心现有请求做核对。每条 Note 在 UserNotifications 中使用带固定前缀的 Note ID。日期和时分先按应用时区的日历解析为一个时刻，再用 UTC 表示为一次性触发器。不存在的本地时刻会跳过。启动、重新激活、时区变化和系统唤醒都会触发核对。
 - **通知权限与失败处理**。仅在有待安排的 Note 且权限尚未决定时请求授权。并发更新串行核对，使用最新快照跳过过时的核对。存储不可用时保留已有安排。通知登记失败记日志，下次核对重试。AppDelegate 为前台通知请求横幅和通知中心列表，实际显示遵从系统设置。
 - **界面语言**（`AppLanguage`）：首次启动时若 `UserDefaults.standard.object(forKey: "AppleLanguages")` 不是 app 自己写过的（用 `didSetInitialLanguage` 标记），写入 `["en"]`；设置里切换时写 `["en"]` 或 `["zh-Hans"]`，然后提示重启，「Relaunch」按钮用 `NSWorkspace.openApplication` 启动新实例后退出自己。
 - **API key**：Keychain service `com.linem7.Notes.apikey`，account 为 Connection ID（移植 `APIKeyStore`）。

@@ -2,6 +2,16 @@ import Foundation
 
 /// `DueDate`（本地日历日 + 可选 "HH:mm"）和日期选择器用的 `Date` 互转。
 extension DueDate {
+    /// 跳时地区可能没有用户原先输入的钟点。仅在选择器内借用 UTC 表示原始分量，
+    /// 保存时仍是同一个 Due Date；通知始终按实际选择的地区判断是否存在。
+    public func pickerCalendar(in calendar: Calendar) -> Calendar {
+        if let date = date(calendar: calendar),
+           DueDate(date: date, includesTime: time != nil, calendar: calendar) == self { return calendar }
+        var display = calendar
+        display.timeZone = .gmt
+        return display
+    }
+
     /// 取 `date` 在 `calendar` 里的日历日；`includesTime` 为 true 时同时取时分。
     public init(date: Date, includesTime: Bool, calendar: Calendar) {
         let c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)

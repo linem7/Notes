@@ -33,7 +33,6 @@ final class BoardController {
         self.onRetry = onRetry
         mode = defaults.string(forKey: Self.modeKey).flatMap(BoardMode.init(rawValue:)) ?? .onDesktop
         model = BoardModel(store: store, files: files, openFailure: openFailure)
-        observeClock()
     }
 
     /// 数据库打不开之后 Retry 成功：把 Board 接到新的 store 上（窗口不动）。
@@ -91,15 +90,5 @@ final class BoardController {
             MainActor.assumeIsolated { self?.model.commitEditing() }
         }
         return window
-    }
-
-    /// 跨过午夜、系统唤醒、时区或日期改变时重新判断「今天」。
-    private func observeClock() {
-        let refresh: @Sendable (Notification) -> Void = { [weak self] _ in
-            MainActor.assumeIsolated { self?.model.refreshToday() }
-        }
-        NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main, using: refresh)
-        NotificationCenter.default.addObserver(forName: NSNotification.Name.NSSystemTimeZoneDidChange, object: nil, queue: .main, using: refresh)
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: refresh)
     }
 }

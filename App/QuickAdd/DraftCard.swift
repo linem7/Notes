@@ -59,11 +59,12 @@ private struct FlowChips: View {
 }
 
 /// Due Date：没有时显示「Add Due Date」，有时是日期选择器加可选的时间，可以清除。
-/// 日期和 "yyyy-MM-dd" / "HH:mm" 的互转用 NotesCore 的 `DueDate`，日历跟随系统当前设置。
+/// 日期和 "yyyy-MM-dd" / "HH:mm" 的互转用 NotesCore 的 `DueDate`，使用 Notes 所选时区。
 private struct DueDateRow: View {
     @Binding var due: DueDate?
 
-    private var calendar: Calendar { .autoupdatingCurrent }
+    @Environment(\.calendar) private var notesCalendar
+    private var calendar: Calendar { due?.pickerCalendar(in: notesCalendar) ?? notesCalendar }
 
     var body: some View {
         if let current = due {
@@ -90,6 +91,8 @@ private struct DueDateRow: View {
                 .help("Clear Due Date")
             }
             .font(.system(size: 12))
+            .environment(\.calendar, calendar)
+            .environment(\.timeZone, calendar.timeZone)
         } else {
             Button("Add Due Date") {
                 due = DueDate(date: Date(), includesTime: false, calendar: calendar)

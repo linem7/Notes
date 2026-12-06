@@ -18,6 +18,8 @@ struct QuickAddView: View {
             inputArea
             Divider()
             draftArea
+                .environment(\.calendar, context.calendar)
+                .environment(\.timeZone, context.calendar.timeZone)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         // 文件拖到面板任何地方都作为 File（拖到输入框上的由 ComposerNSTextView 处理）

@@ -12,6 +12,69 @@ struct DueNotificationSchedulerTests {
         return calendar
     }()
 
+    @Test func switchingRegionReplacesFutureRequestsAndRemovesPastOnes() async throws {
+        let fixture = try StoreFixture(.inMemory)
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let center = NotificationCenterStub()
+        let beijing = NotesTimeZone.calendar(in: NotesTimeZone.beijing)
+        var clock = try Date("2040-12-10T06:00:00Z", strategy: .iso8601)
+        let scheduler = DueNotificationScheduler(center: center, calendar: beijing, now: { clock })
+        let note = Note(title: "Call", due: DueDate(day: "2040-12-10", time: "15:00"))
+        try await fixture.store.insert(notes: [note], materials: [])
+        scheduler.start(store: fixture.store)
+        let morning = try Date("2040-12-10T07:00:00Z", strategy: .iso8601)
+        let evening = try Date("2040-12-10T23:00:00Z", strategy: .iso8601)
+        try await waitUntil { fireDate(center.pending.values.first) == morning }
+        let id = try #require(center.pending.keys.first)
+        scheduler.refresh(calendar: calendar)
+        try await waitUntil { fireDate(center.pending[id]) == evening }
+        #expect(center.pending.count == 1)
+        clock = morning
+        scheduler.refresh(calendar: beijing)
+        try await waitUntil { center.pending.isEmpty }
+    }
+
+    @Test func firstLaunchAfterUpgradeReplacesOldSystemZoneTrigger() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let fixture = try StoreFixture(.grdb)
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let center = NotificationCenterStub()
+        let instant = try Date("2040-12-01T00:00:00Z", strategy: .iso8601)
+        let note = Note(title: "Call", due: DueDate(day: "2040-12-10", time: "15:00"))
+        var old: DueNotificationScheduler? = DueNotificationScheduler(center: center, calendar: calendar, now: { instant })
+        try await fixture.store.insert(notes: [note], materials: [])
+        old?.start(store: fixture.store)
+        try await waitUntil { center.pending.count == 1 }
+        let id = try #require(center.pending.keys.first)
+        old = nil
+
+        let upgraded = DueNotificationScheduler(center: center, calendar: NotesTimeZone.calendar(in: NotesTimeZone.stored(in: defaults)), now: { instant })
+        upgraded.start(store: fixture.store)
+        let expected = try Date("2040-12-10T07:00:00Z", strategy: .iso8601)
+        try await waitUntil { fireDate(center.pending[id]) == expected }
+        #expect(center.pending.count == 1)
+        #expect(try await fixture.store.allNotes().first?.note.due == note.due)
+    }
+
+    @Test func daylightSavingGapIsSkippedAndRepeatedMinuteFiresOnce() async throws {
+        let fixture = try StoreFixture(.inMemory)
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let center = NotificationCenterStub()
+        let instant = try Date("2040-01-01T00:00:00Z", strategy: .iso8601)
+        let scheduler = DueNotificationScheduler(center: center, calendar: calendar, now: { instant })
+        try await fixture.store.insert(notes: [
+            Note(title: "Gap", due: DueDate(day: "2040-03-11", time: "02:30")),
+            Note(title: "Repeat", due: DueDate(day: "2040-11-04", time: "01:30")),
+        ], materials: [])
+        scheduler.start(store: fixture.store)
+        try await waitUntil { center.titles == ["Repeat"] }
+        #expect(center.pending.count == 1)
+        let fire = try #require(fireDate(center.pending.values.first))
+        #expect(DueDate(date: fire, includesTime: true, calendar: calendar) == DueDate(day: "2040-11-04", time: "01:30"))
+    }
+
     @Test(arguments: StoreKind.allCases)
     func committedBatchSchedulesOnlyEligibleNotes(kind: StoreKind) async throws {
         let fixture = try StoreFixture(kind)
